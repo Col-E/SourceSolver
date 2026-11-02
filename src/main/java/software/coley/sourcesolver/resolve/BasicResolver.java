@@ -1764,10 +1764,29 @@ public class BasicResolver implements Resolver {
 		if (select instanceof MemberSelectExpressionModel memberSelect)
 			// Selection is in the pattern of 'context.methodName' so solve with the context in mind.
 			return resolveMemberSelection(memberSelect);
-		else if (select instanceof NameExpressionModel named)
+		else if (select instanceof NameExpressionModel named) {
+			// Explicit superclass constructor calls are represented as a method named 'super',
+			// but resolve to the superclass constructor rather than a method in this class.
+			if (named.getName().equals("super"))
+				return resolveSuperConstructorInvocation(methodInvocation);
+
 			// Selection is in the pattern of 'methodName' so solve with the containing class as context.
 			return resolveMemberByNameInModel(methodInvocation, named.getName(), MemberTarget.METHODS);
+		}
 		return unknown();
+	}
+
+	@Nonnull
+	private Resolution resolveSuperConstructorInvocation(@Nonnull MethodInvocationExpressionModel methodInvocation) {
+		ClassModel definingClass = methodInvocation.getParentOfType(ClassModel.class);
+		if (definingClass == null || !(resolveClassModel(definingClass) instanceof ClassResolution classResolution))
+			return unknown();
+
+		ClassEntry superEntry = classResolution.getClassEntry().getSuperEntry();
+		if (superEntry == null)
+			return unknown();
+
+		return resolveMethodInContext(ofClass(superEntry), methodInvocation, "<init>");
 	}
 
 	@Nonnull

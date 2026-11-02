@@ -555,6 +555,16 @@ public class ResolveTests {
 	}
 
 	@Test
+	void testSuperConstructorInvocation() {
+		String sourceCode = readSrc("sample/ExpressionChild");
+		CompilationUnitModel model = parser.parse(sourceCode);
+		Resolver resolver = new BasicResolver(model, pool);
+
+		assertMethodResolution(resolutionAtOffset(resolver, sourceCode, "super(i)", 1),
+				"sample/Expression", "<init>", "(I)V");
+	}
+
+	@Test
 	void testShape() {
 		String sourceCode = readSrc("sample/Shape");
 		CompilationUnitModel model = parser.parse(sourceCode);
@@ -672,6 +682,21 @@ public class ResolveTests {
 
 		assertFieldResolution(resolutionAtStart(resolver, sourceCode, "THREE;"),
 				"sample/SomeEnumeration", "THREE", "Lsample/SomeEnumeration;");
+	}
+
+	@Test
+	void testEnumWithCtorParams() {
+		// Same test as above, but enum consts call constructors with parameters.
+		String sourceCode = readSrc("sample/SomeEnumerationWithCtor");
+		CompilationUnitModel model = parser.parse(sourceCode);
+		Resolver resolver = new BasicResolver(model, pool);
+
+		assertFieldResolution(resolutionAtStart(resolver, sourceCode, "FOO("),
+				"sample/SomeEnumerationWithCtor", "FOO", "Lsample/SomeEnumerationWithCtor;");
+		assertFieldResolution(resolutionAtStart(resolver, sourceCode, "BAR("),
+				"sample/SomeEnumerationWithCtor", "BAR", "Lsample/SomeEnumerationWithCtor;");
+		assertFieldResolution(resolutionAtStart(resolver, sourceCode, "FOOBAR("),
+				"sample/SomeEnumerationWithCtor", "FOOBAR", "Lsample/SomeEnumerationWithCtor;");
 	}
 
 	@Test
