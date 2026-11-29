@@ -38,8 +38,8 @@ public class ClassMapper implements Mapper<ClassModel, ClassTree> {
 		// NOTE: In some decompilers, the way the name is formatted does not play nice with javac.
 		// This name may not exactly align with what is defined. For instance...
 		//     class Outer.Inner { ... } ---> Outer
-		// We can live with the name at this step not being entirely correct. So long as it's at least
-		// a partial match, we can give hints to the resolver to fill in any context gaps.
+		// We should have some pre-processing in place to mitigate this specific case.
+		// But I'm sure there's other nonsense cases with weird decompiled code syntax.
 		String className = tree.getSimpleName().toString();
 		context.setClassName(className);
 

@@ -1,6 +1,8 @@
 package software.coley.sourcesolver;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.coley.sourcesolver.model.CompilationUnitModel;
 import software.coley.sourcesolver.model.MemberSelectExpressionModel;
 import software.coley.sourcesolver.model.Model;
@@ -374,6 +376,86 @@ public class ResolveTests {
 				"sample/OuterClass$InnerClass", "example", "Ljava/lang/String;");
 		assertFieldResolution(resolutionAtOffset(resolver, sourceCode, "return box.value;", 14),
 				"sample/Box", "value", "Ljava/lang/Object;");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"public class OuterClass.InnerClass {",
+			"public class OuterClass.InnerClass implements Supplier<String> {"
+	})
+	void testInnerClassIsolated(String header) {
+		String sourceCode = """
+				package sample;
+				
+				%s
+					public String example = "Hello";
+				
+					private OuterClass.InnerClass() {
+					    this("hello");
+					}
+				
+					private OuterClass.InnerClass(String message) {
+					    this.example = message;
+					}
+				
+					String getExample() {
+						return example;
+					}
+				
+					@Override
+					public String toString() {
+						return example;
+					}
+				}
+				""".formatted(header);
+		CompilationUnitModel model = parser.parse(sourceCode);
+		Resolver resolver = new BasicResolver(model, pool);
+
+		// Inform the resolver that this is the declared class.
+		// It's not a top-level class, but the source code is written as if it is.
+		resolver.setDeclaredClass(model.getDeclaredClasses().getFirst(), pool.getClass("sample/OuterClass$InnerClass"));
+
+		// Contents of the inner class resolve as they would in a standard top-level class after being informed.
+		assertClassResolution(resolutionAtOffset(resolver, sourceCode, header, header.indexOf("InnerClass") + 1),
+				"sample/OuterClass$InnerClass");
+		assertMethodResolution(resolutionAtOffset(resolver, sourceCode, "private OuterClass.InnerClass() {", 24),
+				"sample/OuterClass$InnerClass", "<init>", "(Lsample/OuterClass;)V");
+		assertMethodResolution(resolutionAtOffset(resolver, sourceCode, "private OuterClass.InnerClass(String message) {", 24),
+				"sample/OuterClass$InnerClass", "<init>", "(Lsample/OuterClass;Ljava/lang/String;)V");
+		assertMethodResolution(resolutionAtMiddle(resolver, sourceCode, "getExample()"),
+				"sample/OuterClass$InnerClass", "getExample", "()Ljava/lang/String;");
+		assertFieldResolution(resolutionAtOffset(resolver, sourceCode, "return example;", "return ".length()),
+				"sample/OuterClass$InnerClass", "example", "Ljava/lang/String;");
+		assertMethodResolution(resolutionAtMiddle(resolver, sourceCode, "toString()"),
+				"sample/OuterClass$InnerClass", "toString", "()Ljava/lang/String;");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"public class OuterClass.InnerClass extends Enum<OuterClass.InnerClass> {",
+			"public interface OuterClass.InnerClass extends Supplier<OuterClass.InnerClass> {",
+			"public enum OuterClass.InnerClass implements Supplier<OuterClass.InnerClass> {",
+			"public record OuterClass.InnerClass(int x) implements Supplier<OuterClass.InnerClass> {"
+	})
+	void testQualifiedDeclarationKeepsBody(String header) {
+		// With type arguments after a qualified name, javac's error recovery can drop the body of the declaration.
+		String sourceCode = """
+				package sample;
+				
+				%s
+					; String getExample() {
+						return null;
+					}
+				}
+				""".formatted(header);
+		CompilationUnitModel model = parser.parse(sourceCode);
+		Resolver resolver = new BasicResolver(model, pool);
+		resolver.setDeclaredClass(model.getDeclaredClasses().getFirst(), pool.getClass("sample/OuterClass$InnerClass"));
+
+		assertClassResolution(resolutionAtOffset(resolver, sourceCode, header, header.indexOf("InnerClass") + 1),
+				"sample/OuterClass$InnerClass");
+		assertMethodResolution(resolutionAtMiddle(resolver, sourceCode, "getExample()"),
+				"sample/OuterClass$InnerClass", "getExample", "()Ljava/lang/String;");
 	}
 
 	@Test

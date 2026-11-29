@@ -12,8 +12,8 @@ import software.coley.sourcesolver.mapping.MappingContext;
 import software.coley.sourcesolver.mapping.MappingContextProvider;
 import software.coley.sourcesolver.model.CompilationUnitModel;
 import software.coley.sourcesolver.util.RangeExtractor;
+import software.coley.sourcesolver.util.compat.DecompilationFixes;
 import software.coley.sourcesolver.util.compat.FactoryFactory;
-import software.coley.sourcesolver.util.compat.RangeExtractorFactory;
 
 import javax.tools.JavaFileManager;
 
@@ -129,8 +129,11 @@ public class Parser {
 		if (source == null)
 			throw new IllegalArgumentException("Must provide source to parse");
 
+		// Pre-process input source that may have junk artifacts from decompilers.
+		String cleanSrc = DecompilationFixes.cleanup(context, source);
+
 		// Build parser for source and extract the end-pos table so that we can resolve AST ranges
-		JavacParser parser = factory.newParser(source,
+		JavacParser parser = factory.newParser(cleanSrc,
 				false /* keepJavadoc */,
 				true  /* keepEndPos */,
 				false /* keepLineMap */
@@ -160,5 +163,4 @@ public class Parser {
 		mappingContext.setMapperSupplier(CompilationUnitMapper.class, () -> new CompilationUnitMapper(source));
 		return mappingContext.map(CompilationUnitMapper.class, unit);
 	}
-
 }

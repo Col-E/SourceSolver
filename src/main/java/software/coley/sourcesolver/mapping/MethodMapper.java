@@ -63,14 +63,15 @@ public class MethodMapper implements Mapper<MethodModel, MethodTree> {
 		// Note: No tree for the name, so just use a string
 		//
 		// Note: Just like the problem mentioned with names in 'ClassMapper'
-		//  isolated inner classes can be misinterpreted, and we need to fix those manually.
-		//  However, in this case the indicator for this happening is different.
+		//   some decompilers print the constructors of isolated inner classes with the qualified class name, such as
+		//  'Outer.Inner()'. When parsing that, javac does not treat those as constructors, which we need to fix here.
 		String name = tree.getName().toString();
 		if ("<error>".equals(name)) {
 			// If we see that the return type is the "constructor name" in reality then we should reasonably
 			// assume this has been misinterpreted as a normal (but busted) method instead of as a constructor.
-			String returnTypeString = returnType.getIdentifier().toString().replace('.', '$');
-			if (returnTypeString.startsWith(context.getClassName())) {
+			String returnTypeName = returnType.getIdentifier().toString();
+			String simpleReturnTypeName = returnTypeName.substring(returnTypeName.lastIndexOf('.') + 1);
+			if (simpleReturnTypeName.equals(context.getClassName())) {
 				name = "<init>";
 				returnType = new TypeModel.Primitive(Range.UNKNOWN,
 						new LiteralExpressionModel(Range.UNKNOWN, LiteralExpressionModel.Kind.VOID, "void"));
