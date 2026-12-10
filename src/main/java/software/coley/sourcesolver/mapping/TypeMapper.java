@@ -81,6 +81,9 @@ public class TypeMapper implements Mapper<TypeModel, Tree> {
 				// The annotated type uses the original full range though.
 				yield new Annotated(range, type, annotationModels);
 			}
+			// JDK 27+ gives 'var' a type tree (VarTypeTree / Tree.Kind.VAR_TYPE), where older versions use a null type.
+			// Filtering by the kind's name here lets us still target older API/runtimes.
+			case Tree varType when varType.getKind().name().equals("VAR_TYPE") -> TypeModel.newVar();
 			default -> {
 				String name = tree.getClass().getSimpleName();
 				throw new IllegalArgumentException("Unsupported tree for TypeModel: " + name);
