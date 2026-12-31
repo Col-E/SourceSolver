@@ -338,6 +338,27 @@ public class ResolveTests {
 	}
 
 	@Test
+	void testOverloadedDeclarationWithUnresolvableTypes() {
+		String sourceCode = """
+				package java.util.concurrent;
+				public class CompletableFuture<T> {
+					public static CompletableFuture<Missing.Thing> supplyAsync(Missing.Supplier s, Executor e) { return null; }
+					public static Missing.Thing supplyAsync(Missing.Supplier s) { return null; }
+				}
+				""";
+		CompilationUnitModel model = parser.parse(sourceCode);
+		Resolver resolver = new BasicResolver(model, pool);
+		resolver.setDeclaredClass(model.getDeclaredClasses().getFirst(), pool.getClass("java/util/concurrent/CompletableFuture"));
+
+		// The overloaded name forces resolution by signature, but the return and parameter types reference classes
+		// that do not exist in the pool. The overloads should still be told apart by parameter count.
+		assertMethodResolution(resolutionAtOffset(resolver, sourceCode, "supplyAsync(Missing.Supplier s, Executor e)", 3),
+				"java/util/concurrent/CompletableFuture", "supplyAsync", "(Ljava/util/function/Supplier;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;");
+		assertMethodResolution(resolutionAtOffset(resolver, sourceCode, "supplyAsync(Missing.Supplier s) {", 3),
+				"java/util/concurrent/CompletableFuture", "supplyAsync", "(Ljava/util/function/Supplier;)Ljava/util/concurrent/CompletableFuture;");
+	}
+
+	@Test
 	void testGenericOverloadResolvingWithMethodReference() {
 		String sourceCode = readSrc("sample/ThreadUtil");
 		CompilationUnitModel model = parser.parse(sourceCode);

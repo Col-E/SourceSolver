@@ -996,7 +996,7 @@ public class BasicResolver implements Resolver {
 		for (Model typeArgument : parameterizedType.getTypeArguments()) {
 			GenericType resolvedArgument = resolveGenericModel(typeArgument);
 			if (resolvedArgument == null)
-				return null;
+				return new GenericType.ClassType(classType.classEntry(), List.of());
 			typeArguments.add(resolvedArgument);
 		}
 		return new GenericType.ClassType(classType.classEntry(), typeArguments);
@@ -1372,8 +1372,8 @@ public class BasicResolver implements Resolver {
 		// We are not going to use the resolution as a fallback value beyond this point because then it would
 		// be a method defined in a parent class, which would be wrong since this AST model is a declaration
 		// in the current class.
-		if (!(method.getReturnType().resolve(this) instanceof DescribableResolution resolvedReturnType))
-			return unknown();
+		DescribableEntry resolvedReturnEntry = method.getReturnType().resolve(this) instanceof DescribableResolution resolvedReturnType ?
+				resolvedReturnType.getDescribableEntry() : null;
 		List<VariableModel> parameters = method.getParameters();
 		List<DescribableEntry> describableParameters = new ArrayList<>(parameters.size());
 		for (VariableModel parameter : parameters) {
@@ -1384,14 +1384,14 @@ public class BasicResolver implements Resolver {
 		}
 
 		// Resolve by name/descriptor.
-		//  - If all parameter types are resolved, we can use the method descriptor to resolve the method.
-		//  - If any parameter type is unresolved, we will need to resolve by name and parameter count, and then filter by the resolved return type.
+		//  - If the return type and all parameter types are resolved, we can use the method descriptor to resolve the method.
+		//  - If any of them are unresolved, we will need to resolve by name and parameter count, and then filter by the return type if it is resolved.
 		Resolution resolution;
-		if (describableParameters.stream().allMatch(Objects::nonNull))
-			resolution = ofMethod(definingClassEntry, methodName, resolvedReturnType.getDescribableEntry(), describableParameters);
+		if (resolvedReturnEntry != null && describableParameters.stream().allMatch(Objects::nonNull))
+			resolution = ofMethod(definingClassEntry, methodName, resolvedReturnEntry, describableParameters);
 		else
 			resolution = resolveMethodByNameInClass(GenericTypes.ofClass(definingClassEntry), methodName,
-					rawGenericType(resolvedReturnType.getDescribableEntry()), toGenericTypeHints(describableParameters), describableParameters);
+					rawGenericType(resolvedReturnEntry), toGenericTypeHints(describableParameters), describableParameters);
 
 		// For constructors of inner classes, try again with the synthetic outer class parameter added.
 		if (methodName.charAt(0) == '<' && (resolution.isUnknown() || resolution instanceof MethodResolution mr && !mr.getOwnerEntry().getName().equals(definingClassEntry.getName()))) {
@@ -1404,11 +1404,11 @@ public class BasicResolver implements Resolver {
 				// If we do not find a result we want to retain our existing resolution.
 				// Same idea applies here as above, if all parameter types are resolved, we can use the method descriptor to resolve the method.
 				Resolution synthCtorResolution;
-				if (describableParameters.stream().allMatch(Objects::nonNull))
-					synthCtorResolution = ofMethod(definingClassEntry, methodName, resolvedReturnType.getDescribableEntry(), describableParameters);
+				if (resolvedReturnEntry != null && describableParameters.stream().allMatch(Objects::nonNull))
+					synthCtorResolution = ofMethod(definingClassEntry, methodName, resolvedReturnEntry, describableParameters);
 				else
 					synthCtorResolution = resolveMethodByNameInClass(GenericTypes.ofClass(definingClassEntry), methodName,
-							rawGenericType(resolvedReturnType.getDescribableEntry()), toGenericTypeHints(describableParameters), describableParameters);
+							rawGenericType(resolvedReturnEntry), toGenericTypeHints(describableParameters), describableParameters);
 				if (!synthCtorResolution.isUnknown())
 					resolution = synthCtorResolution;
 			}
